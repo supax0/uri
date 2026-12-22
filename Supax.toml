@@ -1,0 +1,14 @@
+[package]
+name = "uri"
+version = "0.1.2"
+description = "URI parsing and percent-encoding"
+license = "MIT"
+repository = "https://github.com/supax0/uri"
+
+[package.names]
+ar = "عنوان_موحد"
+
+[dependencies]
+
+[lib]
+path = "src/uri.sn"
