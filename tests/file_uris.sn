@@ -1,0 +1,105 @@
+// File URIs (RFC 8089): urlTests of src/cmd/go/internal/web/url_other_test.go
+// and url_windows_test.go in Go go1.23.4. The path syntax is a parameter, so
+// both tables run on every host.
+import std.debug.assert;
+import std.debug.location;
+import std.fs.path;
+import uri;
+
+@@track_caller
+def reads(text: string, flavor: path_flavor, expected: string, _place: source_location): unit {
+    match file_uri_to_path_for(&text, flavor) with
+    | result.ok(actual) -> { assert(actual == expected); }
+    | result.err(_) -> { assert(false); };
+}
+
+@@track_caller
+def writes(path: string, flavor: path_flavor, expected: string, _place: source_location): unit {
+    match file_path_to_uri_for(&path, flavor) with
+    | result.ok(actual) -> { assert(actual == expected); }
+    | result.err(_) -> { assert(false); };
+}
+
+@@test
+def posix_paths(): unit {
+    reads("file:///path/to/file", path_flavor.posix(), "/path/to/file");
+    reads("file:/path/to/file", path_flavor.posix(), "/path/to/file");
+    reads("file://localhost/path/to/file", path_flavor.posix(), "/path/to/file");
+    reads("FILE://LocalHost/path/to/file", path_flavor.posix(), "/path/to/file");
+    reads("file:///a%20b/%D9%85?q#f", path_flavor.posix(), "/a b/م");
+    writes("/path/to/file", path_flavor.posix(), "file:///path/to/file");
+    writes("/a b/م#", path_flavor.posix(), "file:///a%20b/%D9%85%23");
+    writes("/", path_flavor.posix(), "file:///");
+}
+
+@@test
+def windows_paths_on_a_drive(): unit {
+    reads("file:///C:/Documents%20and%20Settings/davris/FileSchemeURIs.doc", path_flavor.windows(), "C:\\Documents and Settings\\davris\\FileSchemeURIs.doc");
+    writes("C:\\Documents and Settings\\davris\\FileSchemeURIs.doc", path_flavor.windows(), "file:///C:/Documents%20and%20Settings/davris/FileSchemeURIs.doc");
+    reads("file:///C:/Program%20Files/Music/Web%20Sys/main.html?REQUEST=RADIO", path_flavor.windows(), "C:\\Program Files\\Music\\Web Sys\\main.html");
+    reads("file:///C:/exampleㄓ.txt", path_flavor.windows(), "C:\\exampleㄓ.txt");
+    writes("C:\\exampleㄓ.txt", path_flavor.windows(), "file:///C:/example%E3%84%93.txt");
+    reads("file:c:/path/to/file", path_flavor.windows(), "c:\\path\\to\\file");
+    writes("c:\\path\\to\\file", path_flavor.windows(), "file:///c:/path/to/file");
+    reads("file://localhost/c:/a", path_flavor.windows(), "c:\\a");
+}
+
+@@test
+def windows_paths_on_a_server(): unit {
+    reads("file://laptop/My%20Documents/FileSchemeURIs.doc", path_flavor.windows(), "\\\\laptop\\My Documents\\FileSchemeURIs.doc");
+    writes("\\\\laptop\\My Documents\\FileSchemeURIs.doc", path_flavor.windows(), "file://laptop/My%20Documents/FileSchemeURIs.doc");
+    reads("file://host.example.com/Share/path/to/file.txt", path_flavor.windows(), "\\\\host.example.com\\Share\\path\\to\\file.txt");
+    writes("\\\\host.example.com\\Share\\path\\to\\file.txt", path_flavor.windows(), "file://host.example.com/Share/path/to/file.txt");
+}
+
+@@track_caller
+def refuses(text: string, flavor: path_flavor, reason: string, _place: source_location): unit {
+    match file_uri_to_path_for(&text, flavor) with
+    | result.ok(_) -> { assert(false); }
+    | result.err(error) -> {
+        match error with
+        | uri_error.not_file_uri -> { assert(reason == "scheme"); }
+        | uri_error.unsupported_file_authority -> { assert(reason == "authority"); }
+        | uri_error.relative_file_path -> { assert(reason == "relative"); }
+        | uri_error.invalid_percent_encoding(_) -> { assert(reason == "escape"); }
+        | uri_error.invalid_utf8(_) -> { assert(reason == "utf-8"); }
+        | uri_error.missing_scheme -> { assert(reason == "no scheme"); };
+    };
+}
+
+@@test
+def other_uris_are_refused(): unit {
+    refuses("http://h/p", path_flavor.posix(), "scheme");
+    refuses("/path/to/file", path_flavor.posix(), "no scheme");
+    refuses("file://host.example.com/path/to/file", path_flavor.posix(), "authority");
+    refuses("file:relative/file", path_flavor.posix(), "relative");
+    refuses("file:///a%2", path_flavor.posix(), "escape");
+    refuses("file:///a%FF", path_flavor.posix(), "utf-8");
+    refuses("C:\\Program Files\\Music\\Web Sys\\main.html?REQUEST=RADIO", path_flavor.windows(), "scheme");
+    refuses("file:////applib/products/a%2Db/abc%5F9/4148.920a/media/start.swf", path_flavor.windows(), "relative");
+    refuses("file://D:/Program Files/Viewer/startup.htm", path_flavor.windows(), "authority");
+    refuses("file://///host.example.com/path/to/file", path_flavor.windows(), "relative");
+    refuses("file:///path", path_flavor.windows(), "relative");
+}
+
+@@test
+def relative_paths_have_no_uri(): unit {
+    let texts: vector string = ["", "a/b", "./a"];
+    for text in &texts {
+        match file_path_to_uri_for(text, path_flavor.posix()) with | result.err(uri_error.relative_file_path) -> { } | _ -> { assert(false); };
+        match file_path_to_uri(text) with | result.err(uri_error.relative_file_path) -> { } | _ -> { assert(false); };
+    };
+    match file_path_to_uri_for(&"\\a", path_flavor.windows()) with | result.err(uri_error.relative_file_path) -> { } | _ -> { assert(false); };
+    match file_path_to_uri_for(&"C:a", path_flavor.windows()) with | result.err(uri_error.relative_file_path) -> { } | _ -> { assert(false); };
+}
+
+@@test
+def the_host_syntax_is_the_default(): unit {
+    let path: mutable string = "/tmp/a b";
+    let text: mutable string = "file:///tmp/a%20b";
+    match host_path_flavor() with
+    | path_flavor.posix -> { }
+    | path_flavor.windows -> { path := "C:\\tmp\\a b"; text := "file:///C:/tmp/a%20b"; };
+    match file_path_to_uri(&path) with | result.ok(actual) -> { assert(actual == text); } | result.err(_) -> { assert(false); };
+    match file_uri_to_path(&text) with | result.ok(actual) -> { assert(actual == path); } | result.err(_) -> { assert(false); };
+}

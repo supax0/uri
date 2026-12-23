@@ -1,11 +1,10 @@
-// URI handling: semver_parse.
+// Worked web example: uri_components.
 import std.io.println;
 import uri;
 
-
 def main(): int {
-    let address: string = "https://example.com/p5?q=sultan";
-    match parse_uri(&address) with
+    let input: string = "https://example.test/users?q=sultan";
+    match parse_uri(&input) with
     | result.ok(uri) -> { println(uri_to_text(&uri)); }
     | result.err(_) -> { return 1; };
     return 0;

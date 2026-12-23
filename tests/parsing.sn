@@ -1,0 +1,90 @@
+// Parsing and writing URIs: the examples of RFC 3986 section 1.1.2 and
+// test_roundtrips of Lib/test/test_urlparse.py in CPython v3.13.0.
+import std.debug.assert;
+import std.debug.location;
+import std.process.panic;
+import std.text.from_bytes;
+import uri;
+
+def or_absent(part: &option string): string {
+    match *part with
+    | option.some(text) -> { return copy_text(&text); }
+    | option.none -> { return "(absent)"; };
+}
+
+// The five components of RFC 3986 section 3; the text written is the text read.
+@@track_caller
+def splits(text: string, scheme: string, authority: string, path: string, query: string, fragment: string, _place: source_location): unit {
+    match parse_uri(&text) with
+    | result.err(_) -> { panic("a valid URI was refused"); }
+    | result.ok(parsed) -> {
+        assert(parsed.المخطط == scheme);
+        assert(or_absent(&parsed.السلطة) == authority);
+        assert(parsed.المسار == path);
+        assert(or_absent(&parsed.الاستعلام) == query);
+        assert(or_absent(&parsed.الشظية) == fragment);
+        assert(uri_to_text(&parsed) == text);
+    };
+}
+
+@@test
+def examples_of_the_specification(): unit {
+    let absent: string = "(absent)";
+    splits("ftp://ftp.is.co.za/rfc/rfc1808.txt", "ftp", "ftp.is.co.za", "/rfc/rfc1808.txt", copy_text(&absent), copy_text(&absent));
+    splits("http://www.ietf.org/rfc/rfc2396.txt", "http", "www.ietf.org", "/rfc/rfc2396.txt", copy_text(&absent), copy_text(&absent));
+    splits("ldap://[2001:db8::7]/c=GB?objectClass?one", "ldap", "[2001:db8::7]", "/c=GB", "objectClass?one", copy_text(&absent));
+    splits("mailto:John.Doe@example.com", "mailto", copy_text(&absent), "John.Doe@example.com", copy_text(&absent), copy_text(&absent));
+    splits("news:comp.infosystems.www.servers.unix", "news", copy_text(&absent), "comp.infosystems.www.servers.unix", copy_text(&absent), copy_text(&absent));
+    splits("tel:+1-816-555-1212", "tel", copy_text(&absent), "+1-816-555-1212", copy_text(&absent), copy_text(&absent));
+    splits("telnet://192.0.2.16:80/", "telnet", "192.0.2.16:80", "/", copy_text(&absent), copy_text(&absent));
+    splits("urn:oasis:names:specification:docbook:dtd:xml:4.1.2", "urn", copy_text(&absent), "oasis:names:specification:docbook:dtd:xml:4.1.2", copy_text(&absent), copy_text(&absent));
+    // Section 3.
+    splits("foo://example.com:8042/over/there?name=ferret#nose", "foo", "example.com:8042", "/over/there", "name=ferret", "nose");
+    splits("urn:example:animal:ferret:nose", "urn", copy_text(&absent), "example:animal:ferret:nose", copy_text(&absent), copy_text(&absent));
+}
+
+@@test
+def slashes_and_authorities(): unit {
+    let none_there: string = "(absent)";
+    splits("scheme:path/to/file", "scheme", copy_text(&none_there), "path/to/file", copy_text(&none_there), copy_text(&none_there));
+    splits("scheme:/path/to/file", "scheme", copy_text(&none_there), "/path/to/file", copy_text(&none_there), copy_text(&none_there));
+    splits("scheme://path/to/file", "scheme", "path", "/to/file", copy_text(&none_there), copy_text(&none_there));
+    splits("scheme:////path/to/file", "scheme", "", "//path/to/file", copy_text(&none_there), copy_text(&none_there));
+    splits("file:///tmp/junk.txt", "file", "", "/tmp/junk.txt", copy_text(&none_there), copy_text(&none_there));
+    splits("svn+ssh://svn.zope.org/repos/main/", "svn+ssh", "svn.zope.org", "/repos/main/", copy_text(&none_there), copy_text(&none_there));
+    splits("git+ssh://git@github.com/user/project.git", "git+ssh", "git@github.com", "/user/project.git", copy_text(&none_there), copy_text(&none_there));
+    splits("itms-services://?action=download-manifest&url=https://example.com/app", "itms-services", "", "", "action=download-manifest&url=https://example.com/app", copy_text(&none_there));
+}
+
+@@test
+def an_empty_component_is_not_an_absent_one(): unit {
+    splits("http://h/p?#", "http", "h", "/p", "", "");
+    splits("http://h?", "http", "h", "", "", "(absent)");
+    splits("http://h#", "http", "h", "", "(absent)", "");
+    splits("a:", "a", "(absent)", "", "(absent)", "(absent)");
+    splits("a://", "a", "", "", "(absent)", "(absent)");
+    // A ? inside the fragment, and a second #, belong to the fragment.
+    splits("a:b#c?d#e", "a", "(absent)", "b", "(absent)", "c?d#e");
+}
+
+@@track_caller
+def lacks_a_scheme(text: string, _place: source_location): unit {
+    match parse_uri(&text) with
+    | result.err(uri_error.missing_scheme) -> { }
+    | _ -> { assert(false); };
+}
+
+@@test
+def a_uri_starts_with_a_scheme(): unit {
+    // scheme = ALPHA *( ALPHA / DIGIT / "+" / "-" / "." ), section 3.1.
+    lacks_a_scheme("");
+    lacks_a_scheme(":");
+    lacks_a_scheme("path/to/file");
+    lacks_a_scheme("//path/to/file");
+    lacks_a_scheme("scheme");
+    lacks_a_scheme("+scheme:path/to/file");
+    lacks_a_scheme("sch_me:path/to/file");
+    lacks_a_scheme("1a:b");
+    lacks_a_scheme("a b:c");
+    lacks_a_scheme("م:c");
+}

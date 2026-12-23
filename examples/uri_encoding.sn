@@ -2,7 +2,6 @@
 import std.io.println;
 import uri;
 
-
 def main(): int {
     let input: string = "hello world!";
     let encoded: string = percent_encode(&input);

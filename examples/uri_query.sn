@@ -3,7 +3,6 @@ import std.io.println;
 import std.text.number;
 import uri;
 
-
 def main(): int {
     let query: string = "q=SultanC&mode=code";
     match حلل_استعلام_عنوان(&query) with

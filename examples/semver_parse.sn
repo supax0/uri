@@ -1,10 +1,9 @@
-// URI handling: semver_compare.
+// URI handling: semver_parse.
 import std.io.println;
 import uri;
 
-
 def main(): int {
-    let address: string = "https://example.com/p4?q=sultan";
+    let address: string = "https://example.com/p5?q=sultan";
     match parse_uri(&address) with
     | result.ok(uri) -> { println(uri_to_text(&uri)); }
     | result.err(_) -> { return 1; };

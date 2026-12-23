@@ -1,0 +1,69 @@
+// Query pairs of a URI. The separators and the percent-encoding are those of
+// parseTests in src/net/url/url_test.go of Go go1.23.4; + stays a plus, which
+// only the form encoding of HTML reads as a space.
+import std.debug.assert;
+import std.process.panic;
+import std.text.from_bytes;
+import uri;
+
+def pairs_of(text: string): vector uri_query_pair {
+    match parse_uri_query(&text) with
+    | result.ok(pairs) -> { return pairs; }
+    | result.err(_) -> { panic("a valid query was refused"); };
+}
+
+@@test
+def pairs_keep_their_order(): unit {
+    let pairs: vector uri_query_pair = pairs_of("a=1&b=2&a=3&a=banana");
+    assert(uri_query_pair_count(&pairs) == 4);
+    assert(pairs[0].الاسم == "a" && pairs[0].القيمة == "1" && pairs[0].له_قيمة);
+    assert(pairs[1].الاسم == "b" && pairs[1].القيمة == "2");
+    assert(pairs[3].الاسم == "a" && pairs[3].القيمة == "banana");
+    match uri_query_first_value(&pairs, &"a") with | option.some(value) -> { assert(value == "1"); } | option.none -> { assert(false); };
+    match uri_query_first_value(&pairs, &"c") with | option.some(_) -> { assert(false); } | option.none -> { };
+}
+
+@@test
+def names_and_values_are_decoded(): unit {
+    let pairs: vector uri_query_pair = pairs_of("ascii=%3Ckey%3A+0x90%3E&%D8%A7%D8%B3%D9%85=%D9%82&x=a=b");
+    assert(uri_query_pair_count(&pairs) == 3);
+    assert(pairs[0].القيمة == "<key:+0x90>");
+    assert(pairs[1].الاسم == "اسم" && pairs[1].القيمة == "ق");
+    // Only the first = separates.
+    assert(pairs[2].الاسم == "x" && pairs[2].القيمة == "a=b");
+}
+
+@@test
+def a_name_without_a_value(): unit {
+    let pairs: vector uri_query_pair = pairs_of("flag&empty=&=v");
+    assert(uri_query_pair_count(&pairs) == 3);
+    assert(pairs[0].الاسم == "flag" && !pairs[0].له_قيمة);
+    assert(pairs[1].الاسم == "empty" && pairs[1].له_قيمة && pairs[1].القيمة == "");
+    assert(pairs[2].الاسم == "" && pairs[2].القيمة == "v");
+    match uri_query_first_value(&pairs, &"flag") with | option.some(_) -> { assert(false); } | option.none -> { };
+    match uri_query_first_value(&pairs, &"empty") with | option.some(value) -> { assert(value == ""); } | option.none -> { assert(false); };
+    assert(build_uri_query(&pairs) == "flag&empty=&=v");
+}
+
+@@test
+def an_empty_query_has_no_pairs(): unit {
+    let pairs: vector uri_query_pair = pairs_of("");
+    assert(uri_query_pair_count(&pairs) == 0);
+    assert(build_uri_query(&pairs) == "");
+}
+
+@@test
+def malformed_queries_are_refused(): unit {
+    match parse_uri_query(&"a=%zz") with | result.err(uri_error.invalid_percent_encoding(_)) -> { } | _ -> { assert(false); };
+    match parse_uri_query(&"%4=1") with | result.err(uri_error.invalid_percent_encoding(_)) -> { } | _ -> { assert(false); };
+    match parse_uri_query(&"a=1&b=%FF") with | result.err(uri_error.invalid_utf8(_)) -> { } | _ -> { assert(false); };
+}
+
+@@test
+def a_built_query_reads_back(): unit {
+    let text: string = "q=a%20b%26c%3Dd&%25=%2B&n";
+    let pairs: vector uri_query_pair = pairs_of(copy_text(&text));
+    assert(pairs[0].القيمة == "a b&c=d");
+    assert(pairs[1].الاسم == "%" && pairs[1].القيمة == "+");
+    assert(build_uri_query(&pairs) == text);
+}

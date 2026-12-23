@@ -1,0 +1,90 @@
+// Percent-encoding: unescapeTests of src/net/url/url_test.go in Go go1.23.4
+// (without the form rule for +), and the unreserved characters of RFC 3986
+// section 2.3.
+import std.debug.assert;
+import std.debug.location;
+import uri;
+
+@@track_caller
+def decodes(text: string, expected: string, _place: source_location): unit {
+    match percent_decode(&text) with
+    | result.ok(actual) -> { assert(actual == expected); }
+    | result.err(_) -> { assert(false); };
+}
+
+@@track_caller
+def is_malformed(text: string, expected: uint, _place: source_location): unit {
+    match percent_decode(&text) with
+    | result.err(uri_error.invalid_percent_encoding(at)) -> { assert(at == expected); }
+    | _ -> { assert(false); };
+}
+
+@@track_caller
+def is_not_utf8(text: string, expected: uint, _place: source_location): unit {
+    match percent_decode(&text) with
+    | result.err(uri_error.invalid_utf8(at)) -> { assert(at == expected); }
+    | _ -> { assert(false); };
+}
+
+@@test
+def decoding(): unit {
+    decodes("", "");
+    decodes("abc", "abc");
+    decodes("1%41", "1A");
+    decodes("1%41%42%43", "1ABC");
+    decodes("%4a", "J");
+    decodes("%6F", "o");
+    decodes("a%20b", "a b");
+    decodes("a+b", "a+b");
+    decodes("%25%32%35", "%25");
+    decodes("%D9%85%D8%B1%D8%AD%D8%A8%D8%A7", "مرحبا");
+}
+
+@@test
+def malformed_escapes(): unit {
+    is_malformed("%", 0);
+    is_malformed("%a", 0);
+    is_malformed("%1", 0);
+    is_malformed("123%45%6", 6);
+    is_malformed("%zzzzz", 0);
+    is_malformed("a%4g", 1);
+    is_malformed("a%g4", 1);
+    is_malformed("%%41", 0);
+}
+
+@@test
+def decoded_bytes_must_be_utf8(): unit {
+    is_not_utf8("%FF", 0);
+    is_not_utf8("a%C3", 1);
+    is_not_utf8("%C0%80", 0);
+    is_not_utf8("%ED%A0%80", 0);
+}
+
+@@test
+def encoding_keeps_only_the_unreserved(): unit {
+    let unreserved: string = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-._~";
+    assert(percent_encode(&unreserved) == unreserved);
+    assert(percent_encode_path(&unreserved) == unreserved);
+    assert(percent_encode(&"") == "");
+    assert(percent_encode(&"10%") == "10%25");
+    assert(percent_encode(&"one two") == "one%20two");
+    // gen-delims and sub-delims, section 2.2.
+    assert(percent_encode(&":/?#[]@!$&'()*+,;=") == "%3A%2F%3F%23%5B%5D%40%21%24%26%27%28%29%2A%2B%2C%3B%3D");
+    assert(percent_encode(&" \"<>\\^`{|}\t☺") == "%20%22%3C%3E%5C%5E%60%7B%7C%7D%09%E2%98%BA");
+}
+
+@@test
+def a_path_keeps_its_slashes(): unit {
+    assert(percent_encode(&"a/b") == "a%2Fb");
+    assert(percent_encode_path(&"a/b") == "a/b");
+    assert(percent_encode_path(&"/a b/م?") == "/a%20b/%D9%85%3F");
+}
+
+@@test
+def what_is_encoded_decodes_to_itself(): unit {
+    let texts: vector string = ["", "%", "a%41", "مرحبا / 😀", "?&=#+%!<>#\"{}|\\^[]`:/@$'()*,;"];
+    for text in &texts {
+        match percent_decode(&percent_encode(text)) with | result.ok(back) -> { assert(back == *text); } | result.err(_) -> { assert(false); };
+        match percent_decode(&percent_encode_path(text)) with | result.ok(back) -> { assert(back == *text); } | result.err(_) -> { assert(false); };
+    };
+}
