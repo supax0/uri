@@ -1,5 +1,5 @@
 // Worked web example: uri_components.
-import std.io.println;
+import std.io.stdio.println;
 import uri;
 
 def main(): int {

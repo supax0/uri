@@ -1,9 +1,8 @@
 // Query pairs of a URI. The separators and the percent-encoding are those of
 // parseTests in src/net/url/url_test.go of Go go1.23.4; + stays a plus, which
 // only the form encoding of HTML reads as a space.
-import std.debug.assert;
-import std.process.panic;
-import std.text.from_bytes;
+import std.panicking;
+import std.string.from_bytes;
 import uri;
 
 def pairs_of(text: string): vector uri_query_pair {

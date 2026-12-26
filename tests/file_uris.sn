@@ -1,9 +1,9 @@
 // File URIs (RFC 8089): urlTests of src/cmd/go/internal/web/url_other_test.go
 // and url_windows_test.go in Go go1.23.4. The path syntax is a parameter, so
 // both tables run on every host.
-import std.debug.assert;
-import std.debug.location;
-import std.fs.path;
+import std.panicking;
+import std.panic.location;
+import std.path;
 import uri;
 
 @@track_caller

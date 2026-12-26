@@ -1,9 +1,8 @@
 // Parsing and writing URIs: the examples of RFC 3986 section 1.1.2 and
 // test_roundtrips of Lib/test/test_urlparse.py in CPython v3.13.0.
-import std.debug.assert;
-import std.debug.location;
-import std.process.panic;
-import std.text.from_bytes;
+import std.panicking;
+import std.panic.location;
+import std.string.from_bytes;
 import uri;
 
 def or_absent(part: &option string): string {

@@ -1,8 +1,8 @@
 // Percent-encoding: unescapeTests of src/net/url/url_test.go in Go go1.23.4
 // (without the form rule for +), and the unreserved characters of RFC 3986
 // section 2.3.
-import std.debug.assert;
-import std.debug.location;
+import std.panicking;
+import std.panic.location;
 import uri;
 
 @@track_caller

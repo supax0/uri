@@ -1,5 +1,5 @@
 // URI handling: semver_parse.
-import std.io.println;
+import std.io.stdio.println;
 import uri;
 
 def main(): int {

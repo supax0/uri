@@ -1,5 +1,5 @@
 // Parsing a URI, reading its query, and percent-encoding text.
-import std.io.println;
+import std.io.stdio.println;
 import uri;
 
 def main(): int {
