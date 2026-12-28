@@ -63,7 +63,9 @@ def refuses(text: string, flavor: path_flavor, reason: string, _place: source_lo
         | uri_error.relative_file_path -> { assert(reason == "relative"); }
         | uri_error.invalid_percent_encoding(_) -> { assert(reason == "escape"); }
         | uri_error.invalid_utf8(_) -> { assert(reason == "utf-8"); }
-        | uri_error.missing_scheme -> { assert(reason == "no scheme"); };
+        | uri_error.missing_scheme -> { assert(reason == "no scheme"); }
+        | uri_error.invalid_host -> { assert(reason == "host"); }
+        | uri_error.invalid_port -> { assert(reason == "port"); };
     };
 }
 

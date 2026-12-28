@@ -87,3 +87,45 @@ def a_uri_starts_with_a_scheme(): unit {
     lacks_a_scheme("a b:c");
     lacks_a_scheme("م:c");
 }
+
+@@track_caller
+def has_an_invalid_host(text: string, _place: source_location): unit {
+    match parse_uri(&text) with
+    | result.err(uri_error.invalid_host) -> { }
+    | _ -> { assert(false); };
+}
+
+@@track_caller
+def has_an_invalid_port(text: string, _place: source_location): unit {
+    match parse_uri(&text) with
+    | result.err(uri_error.invalid_port) -> { }
+    | _ -> { assert(false); };
+}
+
+@@test
+def a_host_is_a_name_or_an_address_in_brackets(): unit {
+    let absent: string = "(absent)";
+    splits("http://user:p@ss@[::ffff:192.0.2.1]:80/", "http", "user:p@ss@[::ffff:192.0.2.1]:80", "/", copy_text(&absent), copy_text(&absent));
+    splits("http://مثال.com/", "http", "مثال.com", "/", copy_text(&absent), copy_text(&absent));
+    has_an_invalid_host("http://[::1");
+    has_an_invalid_host("http://::1/");
+    has_an_invalid_host("http://[1:2]/");
+    has_an_invalid_host("http://[::1]x/");
+    has_an_invalid_host("http://a b/");
+    has_an_invalid_host("http://a<b/");
+    // Nothing before the port, or after the user.
+    has_an_invalid_host("http://:80/");
+    has_an_invalid_host("http://user@/");
+}
+
+@@test
+def a_port_is_a_number_of_sixteen_bits(): unit {
+    let absent: string = "(absent)";
+    splits("http://a:65535/", "http", "a:65535", "/", copy_text(&absent), copy_text(&absent));
+    splits("http://a:/", "http", "a:", "/", copy_text(&absent), copy_text(&absent));
+    has_an_invalid_port("http://a:65536/");
+    has_an_invalid_port("http://a:99999999999999999999999/");
+    has_an_invalid_port("http://a:-1/");
+    has_an_invalid_port("http://a:80:80/");
+    has_an_invalid_port("http://[::1]:x/");
+}
